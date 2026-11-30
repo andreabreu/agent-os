@@ -1,6 +1,8 @@
 import type {
   WorkflowDraft,
   WorkflowLayout,
+  WorkflowSimulation,
+  WorkflowSimulationScript,
   WorkflowSpec,
   WorkflowTriggerKind,
   WorkflowTriggersResponse,
@@ -99,4 +101,8 @@ export const workflowsApi = {
     api.get<WorkflowTriggersResponse>(`/workflows/${workflowId}/triggers`),
   saveTriggers: (workflowId: string, body: PutWorkflowTriggers) =>
     api.put<WorkflowTriggersResponse>(`/workflows/${workflowId}/triggers`, body),
+  simulate: (
+    workflowId: string,
+    body: { spec?: unknown; versionNumber?: number; script: WorkflowSimulationScript },
+  ) => api.post<WorkflowSimulation>(`/workflows/${workflowId}/simulate`, body),
 };

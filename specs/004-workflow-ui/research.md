@@ -75,7 +75,7 @@ Levantamento no `master` (`4c13d756f8`), depois do merge das specs 001 e 002. It
 ## R10. Dependência nova e lockfile
 
 - **Fato**: `doc/ci-workflows.md` proíbe commitar `pnpm-lock.yaml` em PRs. Só o workflow `refresh-lockfile` o regenera, depois de cada push no `master`. No fork, o Actions não roda nenhum workflow, então o lockfile nunca seria atualizado e `pnpm install --frozen-lockfile` falharia depois do merge.
-- **Proposta ao dono do produto** (`AGENTS.md`: discordar e propor, não contornar): no fork, enquanto o Actions estiver desligado, commitar o `pnpm-lock.yaml` atualizado no PR que acrescenta `@xyflow/react`. Ao ligar o Actions, voltar à política original. Precisa de aprovação antes do PR 3b.
+- **Decisão (aprovada em 2026-11-30)**: no fork, enquanto o Actions estiver desligado, commitar o `pnpm-lock.yaml` atualizado no PR que acrescenta `@xyflow/react`. Ao ligar o Actions, voltar à política original.
 
 ## R11. Celular
 

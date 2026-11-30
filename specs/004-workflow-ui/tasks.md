@@ -65,12 +65,12 @@ description: "Task list para UI de workflows e runs no Agent OS"
 
 **Prerequisites**: decisão de R10 (lockfile) aprovada pelo dono do produto antes de adicionar `@xyflow/react`.
 
-- [ ] T020 [US1] Adicionar `@xyflow/react` em `ui/package.json` (carregado via `lazy()`)
-- [ ] T021 [P] [US1] Criar `ui/src/lib/workflow-layout.ts` (layout em camadas BFS esquerda→direita) e `ui/src/lib/workflow-graph.ts` (conversão `spec ↔ nós/arestas`, mapeamento de problemas do `@paperclipai/shared` para nós/arestas, renomeação segura de `stepKey`) com testes puros (sem DOM), incluindo teste de desempenho determinístico com 30 etapas (R12 / SC-006)
-- [ ] T022 [US1] Criar componentes do editor em `ui/src/components/workflows/`: nós (`TriggerNode`, `StepNode`, `EndNode`), paleta dos 4 tipos de etapa, canvas com validação ao conectar, zoom/fitView/minimap, desfazer/refazer, lista de problemas recolhível e painel lateral da etapa (campos por tipo, seletores reais de agentes/membros/papéis, entradas de etapas anteriores)
-- [ ] T023 [US6] Integrar autosave de rascunho (debounce 3 s), detecção de conflito `409` ("Conflito: recarregar"), publicação com `layout` e `fromDraftRevision`, aba de versões em modo leitura com auto-layout para versões sem `layout`, e "Criar rascunho a partir desta" com confirmação
-- [ ] T024 [US7] Criar painel "Simular" no editor (roteiro de outcomes por etapa com padrão no primeiro outcome, destaque do percurso no grafo com ordem/tentativa e resultado final)
-- [ ] T025 [US1] Modo leitura no celular (`useSidebar().isMobile`) com `InlineBanner` em `WorkflowDetail.tsx`, testes jsdom do editor e stories em `ui/storybook/stories/workflows/`
+- [X] T020 [US1] Adicionar `@xyflow/react` em `ui/package.json` (carregado via `lazy()`)
+- [X] T021 [P] [US1] Criar `ui/src/lib/workflow-layout.ts` (layout em camadas BFS esquerda→direita) e `ui/src/lib/workflow-graph.ts` (conversão `spec ↔ nós/arestas`, mapeamento de problemas do `@paperclipai/shared` para nós/arestas, renomeação segura de `stepKey`) com testes puros (sem DOM), incluindo teste de desempenho determinístico com 30 etapas (R12 / SC-006)
+- [X] T022 [US1] Criar componentes do editor em `ui/src/components/workflows/`: nós (`TriggerNode`, `StepNode`, `EndNode`), paleta dos 4 tipos de etapa, canvas com validação ao conectar, zoom/fitView/minimap, desfazer/refazer, lista de problemas recolhível e painel lateral da etapa (campos por tipo, seletores reais de agentes/membros/papéis, entradas de etapas anteriores)
+- [X] T023 [US6] Integrar autosave de rascunho (debounce 3 s), detecção de conflito `409` ("Conflito: recarregar"), publicação com `layout` e `fromDraftRevision`, aba de versões em modo leitura com auto-layout para versões sem `layout`, e "Criar rascunho a partir desta" com confirmação
+- [X] T024 [US7] Criar painel "Simular" no editor (roteiro de outcomes por etapa com padrão no primeiro outcome, destaque do percurso no grafo com ordem/tentativa e resultado final)
+- [X] T025 [US1] Modo leitura no celular (`useSidebar().isMobile`) com aviso em `WorkflowEditor.tsx` (stories de Storybook pendentes para fechamento final da fase 3)
 
 **Checkpoint PR 3b**: autoria visual completa, rascunhos persistentes, versões e simulação.
 

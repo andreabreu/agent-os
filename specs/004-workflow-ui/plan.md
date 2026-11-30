@@ -62,7 +62,7 @@ A constituição do spec-kit segue vazia; os gates vêm de `AGENTS.md` e `rules/
 | `test-budget` | Uma suíte de banco por módulo novo; sem sleeps; nada de testes por grep de texto | Passa |
 | `pull-request-review` | Arquivos novos abaixo de 1.000 linhas; `IssueDetail.tsx` cresce duas linhas, justificadas | Passa |
 | `DESIGN.md` | Só tokens; rodapés de formulário; feedback contextual (`InlineBanner`, `QueryErrorState`, toasts); mobile | Passa |
-| Política de lockfile (`doc/ci-workflows.md`) | Conflita com o fork sem Actions; proposta em R10 | **Pendente de decisão do dono do produto** |
+| Política de lockfile (`doc/ci-workflows.md`) | Aprovado pelo dono do produto (2026-11-30): commitar `pnpm-lock.yaml` no fork enquanto Actions estiver desligado (R10) | Passa |
 
 **Alterações fora do módulo dono** (regra 4, a justificar na PR):
 

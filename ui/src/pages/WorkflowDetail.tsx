@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Archive } from "lucide-react";
 import { Link, useParams } from "@/lib/router";
@@ -7,6 +8,15 @@ import { useCompany } from "@/context/CompanyContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { WorkflowRuns } from "./WorkflowRuns";
+
+const WorkflowEditor = lazy(() =>
+  import("@/components/workflows/WorkflowEditor").then((m) => ({ default: m.WorkflowEditor })),
+);
+const WorkflowVersionViewer = lazy(() =>
+  import("@/components/workflows/WorkflowVersionViewer").then((m) => ({
+    default: m.WorkflowVersionViewer,
+  })),
+);
 
 export function WorkflowDetail({ section: sectionProp }: { section?: "editor" | "versions" | "runs" }) {
   const { workflowId } = useParams<{ workflowId: string }>();
@@ -19,12 +29,6 @@ export function WorkflowDetail({ section: sectionProp }: { section?: "editor" | 
     queryKey: queryKeys.workflows.detail(workflowId ?? ""),
     queryFn: () => workflowsApi.get(workflowId!),
     enabled: Boolean(workflowId),
-  });
-
-  const { data: versions } = useQuery({
-    queryKey: queryKeys.workflows.versions(workflowId ?? ""),
-    queryFn: () => workflowsApi.listVersions(workflowId!),
-    enabled: Boolean(workflowId) && section === "versions",
   });
 
   if (isLoading) {
@@ -49,7 +53,7 @@ export function WorkflowDetail({ section: sectionProp }: { section?: "editor" | 
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -88,27 +92,25 @@ export function WorkflowDetail({ section: sectionProp }: { section?: "editor" | 
       </nav>
 
       {section === "editor" ? (
-        <div className="rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center text-sm text-muted-foreground">
-          Visual workflow editor is scheduled for PR 3b. Draft persistence and layout contracts are
-          ready on the server.
-        </div>
-      ) : section === "versions" ? (
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          {(versions ?? []).length === 0 ? (
-            <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-              No published versions yet.
+        <Suspense
+          fallback={
+            <div className="rounded-md border border-border bg-card px-4 py-12 text-center text-sm text-muted-foreground">
+              Loading editor…
             </div>
-          ) : (
-            (versions ?? []).map((ver) => (
-              <div key={ver.id} className="flex items-center justify-between px-4 py-3 text-sm">
-                <span className="font-mono font-medium text-foreground">v{ver.version}</span>
-                <span className="text-xs text-muted-foreground">
-                  {new Date(ver.createdAt).toLocaleString()}
-                </span>
-              </div>
-            ))
-          )}
-        </div>
+          }
+        >
+          <WorkflowEditor workflow={workflow} />
+        </Suspense>
+      ) : section === "versions" ? (
+        <Suspense
+          fallback={
+            <div className="rounded-md border border-border bg-card px-4 py-12 text-center text-sm text-muted-foreground">
+              Loading versions…
+            </div>
+          }
+        >
+          <WorkflowVersionViewer workflow={workflow} />
+        </Suspense>
       ) : (
         <WorkflowRuns workflowId={workflow.id} />
       )}
