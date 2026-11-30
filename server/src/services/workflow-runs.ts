@@ -190,11 +190,26 @@ function isActiveRunConflict(error: unknown) {
 }
 
 export async function readRunView(db: Db, run: WorkflowRunRow) {
-  const steps = await db.select().from(workflowRunSteps).where(eq(workflowRunSteps.runId, run.id))
-    .orderBy(asc(workflowRunSteps.openedAt), asc(workflowRunSteps.attempt));
-  const events = await db.select().from(workflowRunEvents).where(eq(workflowRunEvents.runId, run.id))
-    .orderBy(desc(workflowRunEvents.createdAt)).limit(RECENT_EVENT_LIMIT);
-  return { ...run, steps, events };
+  const [steps, events, versionRows] = await Promise.all([
+    db.select().from(workflowRunSteps).where(eq(workflowRunSteps.runId, run.id))
+      .orderBy(asc(workflowRunSteps.openedAt), asc(workflowRunSteps.attempt)),
+    db.select().from(workflowRunEvents).where(eq(workflowRunEvents.runId, run.id))
+      .orderBy(desc(workflowRunEvents.createdAt)).limit(RECENT_EVENT_LIMIT),
+    db.select({
+      version: workflowVersions.version,
+      spec: workflowVersions.spec,
+      layout: workflowVersions.layout,
+    }).from(workflowVersions).where(eq(workflowVersions.id, run.versionId)),
+  ]);
+  const versionRow = versionRows[0];
+  return {
+    ...run,
+    version: versionRow?.version ?? null,
+    versionSpec: versionRow?.spec ?? null,
+    versionLayout: versionRow?.layout ?? null,
+    steps,
+    events,
+  };
 }
 
 /** The optimistic-concurrency versions a handoff on an existing case must name. */
@@ -206,12 +221,13 @@ export async function caseHandoffExpectations(db: Db, caseId: string) {
 
 export function workflowRunService(db: Db) {
   return {
-    async start(companyId: string, actor: AuthorizationActor, input: { workflowId: string; caseId: string },
-      options: { origin?: WorkflowRunOrigin; routineRunId?: string | null; responsibleUserId?: string | null } = {}) {
+    async start(
+      companyId: string,
+      actor: AuthorizationActor,
+      input: { workflowId: string; caseId?: string; newCase?: { title: string } },
+      options: { origin?: WorkflowRunOrigin; routineRunId?: string | null; responsibleUserId?: string | null } = {},
+    ) {
       await requireWorkflowVersionsEnabled(db);
-      const [caseRow] = await db.select().from(cases).where(and(eq(cases.companyId, companyId), eq(cases.id, input.caseId)));
-      if (!caseRow) throw notFound("Case not found");
-      if (!caseRow.workIssueId) throw unprocessable("The case has no primary task to run a workflow on", { code: "case_without_task" });
       const [workflow] = await db.select().from(workflows).where(and(eq(workflows.companyId, companyId), eq(workflows.id, input.workflowId)));
       if (!workflow) throw notFound("Workflow not found");
       if (workflow.status === "archived") throw conflict("Workflow is archived");
@@ -225,6 +241,80 @@ export function workflowRunService(db: Db) {
           code: WORKFLOW_NOT_EXECUTABLE_CODE, stepKey: firstStep.key });
       }
       const origin: WorkflowRunOrigin = options.origin ?? (actor.type === "agent" ? "agent" : "manual");
+      const responsibleUserId = options.responsibleUserId ?? (actor.type === "board" ? actor.userId ?? null : actor.onBehalfOfUserId ?? null);
+
+      if (input.newCase) {
+        const runId = randomUUID();
+        const handoff = await caseHandoffService(db).handoff(companyId, actor, {
+          idempotencyKey: `workflow-run:${runId}:${firstStep.key}:1`,
+          case: {
+            create: {
+              caseType: "workflow",
+              title: input.newCase.title,
+              summary: `Started workflow "${workflow.name}"`,
+            },
+          },
+          toAgentId: firstStep.owner.ref,
+          phase: firstStep.key,
+          instructions: buildStepInstructions({
+            workflowName: workflow.name,
+            version: version!.version,
+            runId,
+            spec,
+            step: firstStep,
+            attempt: 1,
+          }),
+          workflowId: workflow.id,
+        });
+        await writeWithActivity(db, async (tx, publications) => {
+          await tx.insert(workflowRuns).values({
+            id: runId,
+            companyId,
+            workflowId: workflow.id,
+            versionId: version!.id,
+            caseId: handoff.caseId,
+            status: "running",
+            responsibleUserId,
+            startedByAgentId: actor.type === "agent" ? actor.agentId : null,
+            startedByUserId: actor.type === "board" ? actor.userId ?? null : null,
+            origin,
+            routineRunId: options.routineRunId ?? null,
+            currentStepKey: firstStep.key,
+          });
+          await tx.insert(workflowRunSteps).values({
+            runId,
+            companyId,
+            stepKey: firstStep.key,
+            attempt: 1,
+            status: "running",
+            assigneeAgentId: firstStep.owner.ref,
+            handoffId: handoff.handoffId,
+          });
+          await tx.insert(workflowRunEvents).values({
+            runId,
+            companyId,
+            eventKey: "started",
+            kind: "started",
+            ...eventActor(actor),
+            payload: { versionId: version!.id, version: version!.version },
+          });
+          publications.push((await persistActivity(tx, {
+            companyId,
+            ...runActivityActor(actor),
+            runId: actor.runId ?? null,
+            action: "workflow_run.started",
+            entityType: "workflow_run",
+            entityId: runId,
+            details: { workflowId: workflow.id, versionId: version!.id, caseId: handoff.caseId, origin },
+          })).publication);
+        });
+        return readRunView(db, await loadRun(db, companyId, runId));
+      }
+
+      if (!input.caseId) throw unprocessable("Provide either caseId or newCase");
+      const [caseRow] = await db.select().from(cases).where(and(eq(cases.companyId, companyId), eq(cases.id, input.caseId)));
+      if (!caseRow) throw notFound("Case not found");
+      if (!caseRow.workIssueId) throw unprocessable("The case has no primary task to run a workflow on", { code: "case_without_task" });
 
       let run: WorkflowRunRow;
       try {
@@ -232,7 +322,7 @@ export function workflowRunService(db: Db) {
           await authorizeCaseMutation(tx, actor, caseRow.id, companyId);
           const [created] = await tx.insert(workflowRuns).values({
             companyId, workflowId: workflow.id, versionId: version!.id, caseId: caseRow.id, status: "running",
-            responsibleUserId: options.responsibleUserId ?? (actor.type === "board" ? actor.userId ?? null : actor.onBehalfOfUserId ?? null),
+            responsibleUserId,
             startedByAgentId: actor.type === "agent" ? actor.agentId : null,
             startedByUserId: actor.type === "board" ? actor.userId ?? null : null,
             origin, routineRunId: options.routineRunId ?? null, currentStepKey: firstStep.key,
@@ -280,13 +370,48 @@ export function workflowRunService(db: Db) {
       return readRunView(db, await loadRun(db, companyId, runId));
     },
 
-    async list(companyId: string, filters: { status?: string; caseId?: string; limit: number; offset: number }) {
+    async list(companyId: string, filters: { status?: string; caseId?: string; workflowId?: string; limit: number; offset: number }) {
       await requireWorkflowVersionsEnabled(db);
-      return db.select().from(workflowRuns).where(and(
-        eq(workflowRuns.companyId, companyId),
-        filters.status ? eq(workflowRuns.status, filters.status) : undefined,
-        filters.caseId ? eq(workflowRuns.caseId, filters.caseId) : undefined,
-      )).orderBy(desc(workflowRuns.createdAt)).limit(filters.limit).offset(filters.offset);
+      const rows = await db
+        .select({
+          run: workflowRuns,
+          caseTitle: cases.title,
+          workflowName: workflows.name,
+          version: workflowVersions.version,
+          versionSpec: workflowVersions.spec,
+        })
+        .from(workflowRuns)
+        .leftJoin(cases, eq(cases.id, workflowRuns.caseId))
+        .leftJoin(workflows, eq(workflows.id, workflowRuns.workflowId))
+        .leftJoin(workflowVersions, eq(workflowVersions.id, workflowRuns.versionId))
+        .where(and(
+          eq(workflowRuns.companyId, companyId),
+          filters.status ? eq(workflowRuns.status, filters.status) : undefined,
+          filters.caseId ? eq(workflowRuns.caseId, filters.caseId) : undefined,
+          filters.workflowId ? eq(workflowRuns.workflowId, filters.workflowId) : undefined,
+        ))
+        .orderBy(desc(workflowRuns.createdAt))
+        .limit(filters.limit)
+        .offset(filters.offset);
+
+      return rows.map(({ run, caseTitle, workflowName, version, versionSpec }) => {
+        let currentStepName: string | null = null;
+        if (run.currentStepKey && versionSpec && typeof versionSpec === "object") {
+          const steps = (versionSpec as { steps?: Array<{ key?: string; name?: string }> }).steps;
+          const match = Array.isArray(steps)
+            ? steps.find((step) => step?.key === run.currentStepKey)
+            : undefined;
+          currentStepName = typeof match?.name === "string" ? match.name : run.currentStepKey;
+        }
+        return {
+          ...run,
+          version: version ?? null,
+          workflowName: workflowName ?? null,
+          caseTitle: caseTitle ?? null,
+          currentStepName,
+          statusSince: (run.completedAt ?? run.updatedAt).toISOString(),
+        };
+      });
     },
   };
 }

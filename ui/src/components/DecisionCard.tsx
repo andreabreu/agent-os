@@ -17,6 +17,7 @@ import type {
   DecisionEffectExecution,
   DecisionTargetSnapshot,
 } from "../api/decisions";
+import { unmetRequiredInputs } from "../lib/decision-inputs";
 import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -286,12 +287,8 @@ export function DecisionCard({
               ? "Partial"
               : "Failed";
 
-  const requiredUnmet = (decision.inputs ?? []).some(
-    (field) => field.required && !(inputValues[field.id] ?? "").trim(),
-  );
-
   const runOption = (option: DecisionOption) => {
-    if (busy) return;
+    if (busy || unmetRequiredInputs(decision, option.id, inputValues).length > 0) return;
     const cancelTree = cancelTreeEffect(option);
     if (cancelTree && confirmOptionId !== option.id) {
       setConfirmOptionId(option.id);
@@ -444,7 +441,9 @@ export function DecisionCard({
             const blockedStale = option.effects.some(
               (effect) => effect.staleness === "strict" && decisionEffectTargetIssueIds(effect).some((id) => staleTargetIdSet.has(id)),
             );
-            const disabled = busy || requiredUnmet || blockedStale;
+            const unmetInputs = unmetRequiredInputs(decision, option.id, inputValues);
+            const optionRequiredUnmet = unmetInputs.length > 0;
+            const disabled = busy || optionRequiredUnmet || blockedStale;
             const cancelTree = cancelTreeEffect(option);
             const confirming = confirmOptionId === option.id;
             const previewRows = cancelTree && cancelTreePreview ? cancelTreePreview(cancelTree.targetIssueId) : null;
@@ -476,6 +475,11 @@ export function DecisionCard({
                   </div>
                   {option.description && (
                     <div className="mt-1 text-sm leading-6 text-muted-foreground">{option.description}</div>
+                  )}
+                  {optionRequiredUnmet && (
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      Required for this option: {unmetInputs.map((field) => field.label).join(", ")}
+                    </div>
                   )}
                   {option.effects.length > 0 && (
                     <ul className="mt-2 space-y-0.5">

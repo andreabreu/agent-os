@@ -319,6 +319,25 @@ describe("DecisionCard", () => {
     expect(expired.textContent).toContain("target issues were completed");
     expect(expired.textContent).not.toContain("expiry deadline");
   });
+
+  it("blocks only options whose requiredInputIds are still blank", () => {
+    const onDecide = vi.fn();
+    const el = render({
+      onDecide,
+      decision: mkDecision({
+        inputs: [{ id: "comment", label: "Comment", required: false }],
+        options: [
+          { id: "approve", label: "Approve", effects: [] },
+          { id: "changes", label: "Request changes", requiredInputIds: ["comment"], effects: [] },
+        ],
+      }),
+    });
+    const approveBtn = [...el.querySelectorAll("button")].find((b) => b.textContent?.includes("Approve"));
+    const changesBtn = [...el.querySelectorAll("button")].find((b) => b.textContent?.includes("Request changes"));
+    expect(approveBtn?.disabled).toBe(false);
+    expect(changesBtn?.disabled).toBe(true);
+    expect(el.textContent).toContain("Required for this option: Comment");
+  });
 });
 
 describe("DecisionCard session replay", () => {

@@ -1,4 +1,4 @@
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { agents } from "./agents.js";
 import { companies } from "./companies.js";
 import { routines } from "./routines.js";
@@ -10,6 +10,7 @@ export const routineWorkflowTargets = pgTable(
     routineId: uuid("routine_id").primaryKey().references(() => routines.id, { onDelete: "cascade" }),
     companyId: uuid("company_id").notNull().references(() => companies.id, { onDelete: "cascade" }),
     workflowId: uuid("workflow_id").notNull().references(() => workflows.id, { onDelete: "restrict" }),
+    managedByWorkflow: boolean("managed_by_workflow").notNull().default(false),
     createdByAgentId: uuid("created_by_agent_id").references(() => agents.id, { onDelete: "set null" }),
     createdByUserId: text("created_by_user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

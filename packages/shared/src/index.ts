@@ -3125,6 +3125,7 @@ export * from "./prompt-injection-prevention.js";
 
 export * from "./workspace-provider.js";
 export * from "./workflows.js";
+export * from "./workflow-layout.js";
 export * from "./workflow-spec.js";
 export * from "./workflow-runs.js";
 export * from "./workflow-run-transitions.js";

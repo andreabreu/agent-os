@@ -91,6 +91,9 @@ export function Sidebar() {
     refetchInterval: 60_000,
   });
   const showCases = experimentalSettings?.enableCases === true;
+  const showWorkflows =
+    experimentalSettings?.enableCases === true &&
+    experimentalSettings?.enableWorkflowVersions === true;
   // Streamlined left navigation (top-level Projects link + starred children) is
   // now the standard product sidebar (PAP-12472). The former experimental
   // opt-out was retired; classic per-project collapsible mode is no longer
@@ -173,6 +176,9 @@ export function Sidebar() {
           {responsibilitiesHome ? null : tasksItem}
           {showCases ? (
             <SidebarNavItem to="/cases" label="Cases" icon={Layers} textBadge="beta" />
+          ) : null}
+          {showWorkflows ? (
+            <SidebarNavItem to="/workflows" label="Workflows" icon={GitBranch} />
           ) : null}
           <SidebarNavItem to="/routines" label="Routines" icon={Repeat} />
           {showGoalsLink ? (

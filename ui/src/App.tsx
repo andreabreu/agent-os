@@ -12,6 +12,7 @@ import { ResponsibilitiesGate } from "./components/ResponsibilitiesGate";
 import { CompanyHomeRedirect } from "./components/CompanyHomeRedirect";
 import { useCompanyHomePath } from "./hooks/useCompanyHomePath";
 import { CasesExperimentalGate } from "./components/CasesExperimentalGate";
+import { WorkflowsExperimentalGate } from "./components/WorkflowsExperimentalGate";
 import { StatusCardsExperimentalGate } from "./components/StatusCardsExperimentalGate";
 import { CloudManagedPageGate } from "./components/CloudManagedPageGate";
 import { HiddenSettingsPageGate } from "./components/HiddenSettingsPageGate";
@@ -77,6 +78,10 @@ const CrossIssueCollaborationUxLab = lazy(() => import("./pages/CrossIssueCollab
 const Agents = lazy(() => import("./pages/Agents").then((module) => ({ default: module.Agents })));
 const Cases = lazy(() => import("./pages/Cases").then((module) => ({ default: module.Cases })));
 const CaseDetail = lazy(() => import("./pages/CaseDetail").then((module) => ({ default: module.CaseDetail })));
+const Workflows = lazy(() => import("./pages/Workflows").then((module) => ({ default: module.Workflows })));
+const WorkflowDetail = lazy(() => import("./pages/WorkflowDetail").then((module) => ({ default: module.WorkflowDetail })));
+const WorkflowRuns = lazy(() => import("./pages/WorkflowRuns").then((module) => ({ default: module.WorkflowRuns })));
+const WorkflowRunDetail = lazy(() => import("./pages/WorkflowRunDetail").then((module) => ({ default: module.WorkflowRunDetail })));
 const Dashboard = lazy(() => import("./pages/Dashboard").then((module) => ({ default: module.Dashboard })));
 const Responsibilities = lazy(() => import("./pages/Responsibilities").then((module) => ({ default: module.Responsibilities })));
 const ResponsibilityDetail = lazy(() => import("./pages/ResponsibilityDetail").then((module) => ({ default: module.ResponsibilityDetail })));
@@ -356,6 +361,30 @@ function boardRoutes(streamlinedUiEnabled: boolean, combinedInboxTasksEnabled: b
       <Route
         path="cases/:caseIdentifier"
         element={<CasesExperimentalGate><CaseDetail /></CasesExperimentalGate>}
+      />
+      <Route
+        path="workflows"
+        element={<WorkflowsExperimentalGate><Workflows /></WorkflowsExperimentalGate>}
+      />
+      <Route
+        path="workflows/:workflowId"
+        element={<WorkflowsExperimentalGate><WorkflowDetail section="editor" /></WorkflowsExperimentalGate>}
+      />
+      <Route
+        path="workflows/:workflowId/versions"
+        element={<WorkflowsExperimentalGate><WorkflowDetail section="versions" /></WorkflowsExperimentalGate>}
+      />
+      <Route
+        path="workflows/:workflowId/runs"
+        element={<WorkflowsExperimentalGate><WorkflowDetail section="runs" /></WorkflowsExperimentalGate>}
+      />
+      <Route
+        path="workflow-runs"
+        element={<WorkflowsExperimentalGate><WorkflowRuns /></WorkflowsExperimentalGate>}
+      />
+      <Route
+        path="workflow-runs/:runId"
+        element={<WorkflowsExperimentalGate><WorkflowRunDetail /></WorkflowsExperimentalGate>}
       />
       <Route
         path="status"
@@ -835,6 +864,12 @@ export function App() {
           <Route path="routines/:routineId" element={<UnprefixedBoardRedirect />} />
           <Route path="cases" element={<UnprefixedBoardRedirect />} />
           <Route path="cases/:caseIdentifier" element={<UnprefixedBoardRedirect />} />
+          <Route path="workflows" element={<UnprefixedBoardRedirect />} />
+          <Route path="workflows/:workflowId" element={<UnprefixedBoardRedirect />} />
+          <Route path="workflows/:workflowId/versions" element={<UnprefixedBoardRedirect />} />
+          <Route path="workflows/:workflowId/runs" element={<UnprefixedBoardRedirect />} />
+          <Route path="workflow-runs" element={<UnprefixedBoardRedirect />} />
+          <Route path="workflow-runs/:runId" element={<UnprefixedBoardRedirect />} />
           <Route path="status" element={<UnprefixedBoardRedirect />} />
           <Route path="status/:cardId" element={<UnprefixedBoardRedirect />} />
           <Route path="status-cards" element={<UnprefixedBoardRedirect />} />

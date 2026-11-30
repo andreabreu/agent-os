@@ -562,6 +562,24 @@ export const queryKeys = {
       ["cases", "revisions", id, key] as const,
     forIssue: (issueId: string) => ["cases", "for-issue", issueId] as const,
   },
+  workflows: {
+    all: ["workflows"] as const,
+    list: (companyId: string) => ["workflows", "list", companyId] as const,
+    detail: (workflowId: string) => ["workflows", "detail", workflowId] as const,
+    draft: (workflowId: string) => ["workflows", "draft", workflowId] as const,
+    versions: (workflowId: string) => ["workflows", "versions", workflowId] as const,
+    version: (workflowId: string, version: number) =>
+      ["workflows", "version", workflowId, version] as const,
+    triggers: (workflowId: string) => ["workflows", "triggers", workflowId] as const,
+  },
+  workflowRuns: {
+    all: ["workflow-runs"] as const,
+    list: (
+      companyId: string,
+      filters?: { status?: string; caseId?: string; workflowId?: string },
+    ) => ["workflow-runs", "list", companyId, filters ?? {}] as const,
+    detail: (runId: string) => ["workflow-runs", "detail", runId] as const,
+  },
   externalObjects: {
     byIssue: (issueId: string) =>
       ["external-objects", "by-issue", issueId] as const,

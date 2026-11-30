@@ -24,8 +24,14 @@ const idempotencyKeySchema = z.string().trim().min(1).max(240);
 
 export const startWorkflowRunSchema = z.object({
   workflowId: z.string().guid(),
-  caseId: z.string().guid(),
-}).strict();
+  caseId: z.string().guid().optional(),
+  newCase: z.object({
+    title: z.string().trim().min(1).max(200),
+  }).strict().optional(),
+}).strict().refine(
+  (value) => (value.caseId !== undefined) !== (value.newCase !== undefined),
+  { message: "Provide either caseId or newCase" },
+);
 
 export const completeWorkflowStepSchema = z.object({
   outcome: z.string().trim().min(1).max(64),
@@ -44,6 +50,7 @@ export const cancelWorkflowRunSchema = z.object({
 export const listWorkflowRunsSchema = z.object({
   status: z.enum(WORKFLOW_RUN_STATUSES).optional(),
   caseId: z.string().guid().optional(),
+  workflowId: z.string().guid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
 }).strict();

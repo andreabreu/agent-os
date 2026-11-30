@@ -12,6 +12,7 @@ export const workflowVersions = pgTable(
     version: integer("version").notNull(),
     spec: jsonb("spec").$type<Record<string, unknown>>().notNull(),
     specHash: text("spec_hash").notNull(),
+    layout: jsonb("layout").$type<Record<string, unknown> | null>(),
     publishedByAgentId: uuid("published_by_agent_id").references(() => agents.id, { onDelete: "set null" }),
     publishedByUserId: text("published_by_user_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

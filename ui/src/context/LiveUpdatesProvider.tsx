@@ -1908,6 +1908,26 @@ function invalidateActivityQueries(
     return;
   }
 
+  if (entityType === "workflow") {
+    queryClient.invalidateQueries({ queryKey: queryKeys.workflows.list(companyId) });
+    if (entityId) {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflows.detail(entityId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflows.draft(entityId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflows.versions(entityId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflows.triggers(entityId) });
+    }
+    return;
+  }
+
+  if (entityType === "workflow_run") {
+    queryClient.invalidateQueries({ queryKey: queryKeys.workflowRuns.all });
+    queryClient.invalidateQueries({ queryKey: queryKeys.workflows.list(companyId) });
+    if (entityId) {
+      queryClient.invalidateQueries({ queryKey: queryKeys.workflowRuns.detail(entityId) });
+    }
+    return;
+  }
+
   if (entityType === "budget_incident" || entityType === "budget_policy") {
     queryClient.invalidateQueries({ queryKey: queryKeys.budgets.overview(companyId) });
     // Raise limit and Keep paused also answer the hard stop's override
