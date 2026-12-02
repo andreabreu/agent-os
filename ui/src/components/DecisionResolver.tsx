@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { decisionEffectTargetIssueIds, type Agent, type AttentionSubject, type DecisionEffect } from "@paperclipai/shared";
 import { decisionsApi, type DecisionOutcome } from "../api/decisions";
 import { issuesApi } from "../api/issues";
+import { isInputRequiredForOption, unmetRequiredInputs } from "../lib/decision-inputs";
 import { queryKeys } from "../lib/queryKeys";
 import { cn } from "../lib/utils";
 import { useCompany } from "../context/CompanyContext";
@@ -87,7 +88,7 @@ function CompactDecision({ decision, resolveIssue, targetChanged, busy, errorMes
   const [optionId, setOptionId] = useState<string | null>(null);
   const [inputValues, setInputValues] = useState<Record<string, string>>({});
   const stale = new Set(Object.entries(targetChanged ?? {}).filter(([, changed]) => changed).map(([id]) => id));
-  const requiredUnmet = (decision.inputs ?? []).some((field) => field.required && !(inputValues[field.id] ?? "").trim());
+  const requiredUnmet = unmetRequiredInputs(decision, optionId, inputValues).length > 0;
   const blocked = (id: string | null) => decision.options.find((option) => option.id === id)?.effects
     .some((effect) => effect.staleness === "strict" && decisionEffectTargetIssueIds(effect).some((target) => stale.has(target))) ?? false;
   const body = decision.body?.trim();
@@ -98,9 +99,18 @@ function CompactDecision({ decision, resolveIssue, targetChanged, busy, errorMes
         {body ? <div className="text-sm text-muted-foreground"><MarkdownBody className="paperclip-markdown-on-accent">{body}</MarkdownBody></div> : null}
       </div>
       <NeedsYouPanel>
-        {(decision.inputs ?? []).map((field) => (
+        {(decision.inputs ?? []).map((field) => {
+          const requirement = isInputRequiredForOption(field, decision, optionId);
+          return (
           <label key={field.id} className="flex flex-col gap-1">
-            <span className="text-xs font-medium text-muted-foreground">{field.label}{field.required ? " · Required" : ""}</span>
+            <span className="text-xs font-medium text-muted-foreground">
+              {field.label}
+              {requirement === "global"
+                ? " · Required"
+                : requirement === "option"
+                  ? " · Required for this option"
+                  : ""}
+            </span>
             <Textarea
               value={inputValues[field.id] ?? ""}
               onChange={(event) => setInputValues((current) => ({ ...current, [field.id]: event.target.value }))}
@@ -109,7 +119,8 @@ function CompactDecision({ decision, resolveIssue, targetChanged, busy, errorMes
               className="min-h-16 bg-card text-sm"
             />
           </label>
-        ))}
+          );
+        })}
         <div role="radiogroup" aria-label="Options" className="flex flex-col">
           {decision.options.map((option) => {
             const selected = optionId === option.id;

@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { workflowVersions, workflows, type Db } from "@paperclipai/db";
-import { validateWorkflowGraph, workflowSpecSchema, type WorkflowSpec } from "@paperclipai/shared";
+import { workflowDrafts, workflowVersions, workflows, type Db } from "@paperclipai/db";
+import {
+  pruneWorkflowLayoutNodes,
+  validateWorkflowGraph,
+  workflowLayoutSchema,
+  workflowSpecSchema,
+  type WorkflowLayout,
+  type WorkflowSpec,
+} from "@paperclipai/shared";
 import { conflict, forbidden, notFound, unprocessable } from "../errors.js";
 import { casesDisabledError } from "./cases-disabled.js";
 import { instanceSettingsService } from "./instance-settings.js";
@@ -73,8 +80,17 @@ export function workflowVersionService(db: Db) {
   }
 
   return {
-    async publish(companyId: string, workflowId: string, actor: AuthorizationActor, input: { spec: unknown }) {
+    async publish(
+      companyId: string,
+      workflowId: string,
+      actor: AuthorizationActor,
+      input: { spec: unknown; layout?: WorkflowLayout; fromDraftRevision?: number },
+    ) {
       const spec: WorkflowSpec = workflowSpecSchema.parse(input.spec);
+      const parsedLayout = input.layout !== undefined ? workflowLayoutSchema.parse(input.layout) : null;
+      const layout = parsedLayout
+        ? pruneWorkflowLayoutNodes(parsedLayout, spec.steps.map((step) => step.key))
+        : null;
       return mutate(async (tx, publications) => {
         await requireWorkflowVersionsEnabled(tx);
         await authorizeCaseCreation(tx, actor, { companyId });
@@ -87,17 +103,33 @@ export function workflowVersionService(db: Db) {
           .where(eq(workflows.id, workflowId)).returning({ version: workflows.latestVersionNumber });
         const specHash = workflowSpecHash(spec);
         const [version] = await tx.insert(workflowVersions).values({
-          companyId, workflowId, version: numbered!.version, spec, specHash,
+          companyId, workflowId, version: numbered!.version, spec, specHash, layout,
           publishedByAgentId: actor.type === "agent" ? actor.agentId : null,
           publishedByUserId: actor.type === "board" ? actor.userId ?? null : null,
         }).returning(versionMetadata);
         await tx.update(workflows).set({ latestVersionId: version!.id }).where(eq(workflows.id, workflowId));
+
+        let draftKept = false;
+        if (input.fromDraftRevision !== undefined) {
+          const [draft] = await tx
+            .select({ id: workflowDrafts.id, revision: workflowDrafts.revision })
+            .from(workflowDrafts)
+            .where(and(eq(workflowDrafts.companyId, companyId), eq(workflowDrafts.workflowId, workflowId)));
+          if (draft) {
+            if (draft.revision === input.fromDraftRevision) {
+              await tx.delete(workflowDrafts).where(eq(workflowDrafts.id, draft.id));
+            } else {
+              draftKept = true;
+            }
+          }
+        }
+
         publications.push((await persistActivity(tx, {
           companyId, ...activityActor(actor), runId: actor.runId ?? null,
           action: "workflow.version_published", entityType: "workflow", entityId: workflowId,
-          details: { version: version!.version, versionId: version!.id, specHash },
+          details: { version: version!.version, versionId: version!.id, specHash, ...(draftKept ? { draftKept: true } : {}) },
         })).publication);
-        return version!;
+        return draftKept ? { ...version!, draftKept: true as const } : version!;
       });
     },
 

@@ -4,7 +4,7 @@ import { MUSE_ASSET_VERSION, museStopBoundarySchema, museDetectorCleanupAttestat
 import { slackTestMessageSchema, slackTestMessageResultSchema, slackManagerAuthorizationSchema, slackSetupOptionsSchema, slackManagedProvisionSchema, slackManagedResultSchema, slackRegistrationSchema, slackSetupActionSchema, slackInstallAuthorizationSchema, slackRegistrationStateSchema, slackAppConfigurationSchema, slackAvatarStateSchema, slackAccountStateSchema } from "@paperclipai/shared";
 import { experimentalApiMetadata } from "./experimental-api-metadata.js";
 import { LINK_PREVIEW_BATCH_LIMIT, ATTENTION_SOURCE_KINDS } from "@paperclipai/shared";
-import { agentCaseHandoffSchema, caseWorkflowDocumentTextSchema, doneCaseHandoffSchema, createWorkflowSchema, updateWorkflowSchema, listWorkflowsSchema, readWorkflowQuerySchema, publishWorkflowVersionSchema, listWorkflowVersionsSchema, readWorkflowVersionQuerySchema, putDefaultExecutionPolicySchema, reassignIssueExecutionStageSchema, setRoutineWorkflowTargetSchema, startWorkflowRunSchema, completeWorkflowStepSchema, listWorkflowRunsSchema, cancelWorkflowRunSchema, submitWorkflowFormSchema, simulateWorkflowSchema } from "@paperclipai/shared";
+import { agentCaseHandoffSchema, caseWorkflowDocumentTextSchema, doneCaseHandoffSchema, createWorkflowSchema, updateWorkflowSchema, listWorkflowsSchema, readWorkflowQuerySchema, publishWorkflowVersionSchema, putWorkflowDraftSchema, deleteWorkflowDraftSchema, listWorkflowVersionsSchema, readWorkflowVersionQuerySchema, putDefaultExecutionPolicySchema, reassignIssueExecutionStageSchema, setRoutineWorkflowTargetSchema, startWorkflowRunSchema, completeWorkflowStepSchema, listWorkflowRunsSchema, cancelWorkflowRunSchema, submitWorkflowFormSchema, simulateWorkflowSchema } from "@paperclipai/shared";
 import {
   experimentalApiDocs,
   experimentalApiPaths,
@@ -14111,6 +14111,9 @@ for (const [method, path, body, query, summary, status] of [
   ["get", "/api/workflows/{id}/versions", undefined, listWorkflowVersionsSchema, "List a workflow's published versions without their specs", 200],
   ["get", "/api/workflows/{id}/versions/{version}", undefined, readWorkflowVersionQuerySchema, "Read one published workflow version with its spec", 200],
   ["post", "/api/workflows/{id}/archive", undefined, undefined, "Archive a workflow so it receives no new versions", 200],
+  ["get", "/api/workflows/{id}/draft", undefined, undefined, "Read the workflow's current editing draft, if any", 200],
+  ["put", "/api/workflows/{id}/draft", putWorkflowDraftSchema, undefined, "Create or update the workflow's editing draft with optimistic concurrency", 200],
+  ["delete", "/api/workflows/{id}/draft", deleteWorkflowDraftSchema, undefined, "Discard the workflow's current editing draft", 204],
 ] as const) registry.registerPath({ method, path, tags: ["Cases"], summary, description: WORKFLOW_VERSIONS_DESCRIPTION,
   request: { params: path.includes("{version}") ? z.object({ id: z.string().uuid(), version: z.number().int().positive() }) : z.object({ id: z.string().uuid() }),
     ...(body ? { body: jsonBody(body) } : {}), ...(query ? { query } : {}) },

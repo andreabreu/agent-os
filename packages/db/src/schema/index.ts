@@ -291,6 +291,7 @@ export * from "./responsibility_summary_invocations.js";
 export { responsibilityDashboardVersions } from "./responsibility_dashboard_versions.js";
 export { workflows } from "./workflows.js";
 export { workflowVersions } from "./workflow_versions.js";
+export { workflowDrafts } from "./workflow_drafts.js";
 export { routineWorkflowTargets } from "./routine_workflow_targets.js";
 export { workflowRuns } from "./workflow_runs.js";
 export { workflowRunSteps } from "./workflow_run_steps.js";
